@@ -39,6 +39,7 @@ object BridgeSerializer {
                     put("bikeTag", settings.bikeTag)
                     put("supabaseUrl", settings.supabaseUrl)
                     put("supabaseAnonKey", settings.supabaseAnonKey)
+                    put("cartoApiKey", settings.cartoApiKey)
                     put("floatingOverlayEnabled", settings.floatingOverlayEnabled)
                     put("hasSupabaseConfig", settings.hasSupabaseConfig)
                     put(

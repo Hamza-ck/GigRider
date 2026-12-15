@@ -27,4 +27,7 @@ object Config {
     val DEFAULT_SUPABASE_ANON_KEY: String = BuildConfig.SUPABASE_ANON_KEY.ifBlank {
         "sb_publishable_eXqvH92DOON1_13drMbfSw_Az1Bwnd6"
     }
+    val DEFAULT_CARTO_API_KEY: String = BuildConfig.CARTO_API_KEY.ifBlank {
+        "cb1_5qsa_1_3e0577e7f1e11a7f99626640"
+    }
 }

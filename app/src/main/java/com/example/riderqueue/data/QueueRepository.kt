@@ -96,6 +96,7 @@ class QueueRepository private constructor(context: Context) {
         store: StoreConfig,
         supabaseUrl: String,
         supabaseAnonKey: String,
+        cartoApiKey: String,
         floatingOverlayEnabled: Boolean
     ) {
         val updated = settingsStore.saveProfileAndConnection(
@@ -104,6 +105,7 @@ class QueueRepository private constructor(context: Context) {
             store = store,
             supabaseUrl = supabaseUrl,
             supabaseAnonKey = supabaseAnonKey,
+            cartoApiKey = cartoApiKey,
             floatingOverlayEnabled = floatingOverlayEnabled
         )
         remoteEntriesById.clear()

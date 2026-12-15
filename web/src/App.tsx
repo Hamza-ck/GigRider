@@ -241,6 +241,7 @@ export function App() {
           selfLng={localState.lastLng}
           hasGpsFix={hasGpsFix}
           isDark={isDark}
+          cartoApiKey={settings.cartoApiKey}
           expanded={mapExpanded}
           focusTarget={focusTarget}
           onToggleExpand={() => setMapExpanded((v) => !v)}

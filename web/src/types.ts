@@ -79,6 +79,7 @@ export interface RiderAppState {
     bikeTag: string;
     supabaseUrl: string;
     supabaseAnonKey: string;
+    cartoApiKey: string;
     floatingOverlayEnabled: boolean;
     hasSupabaseConfig: boolean;
     store: StoreConfig;

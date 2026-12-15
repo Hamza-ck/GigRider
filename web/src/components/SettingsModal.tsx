@@ -29,6 +29,7 @@ export function SettingsModal({
   const [storeLng, setStoreLng] = useState(String(settings.store.lng));
   const [supabaseUrl, setSupabaseUrl] = useState(settings.supabaseUrl);
   const [supabaseKey, setSupabaseKey] = useState(settings.supabaseAnonKey);
+  const [cartoKey, setCartoKey] = useState(settings.cartoApiKey);
   const [floatingOverlay, setFloatingOverlay] = useState(settings.floatingOverlayEnabled);
 
   useEffect(() => {
@@ -41,6 +42,7 @@ export function SettingsModal({
       setStoreLng(String(settings.store.lng));
       setSupabaseUrl(settings.supabaseUrl);
       setSupabaseKey(settings.supabaseAnonKey);
+      setCartoKey(settings.cartoApiKey);
       setFloatingOverlay(settings.floatingOverlayEnabled);
     }
   }, [open, settings]);
@@ -112,6 +114,7 @@ export function SettingsModal({
       bikeTag: bikeTag.trim(),
       supabaseUrl: supabaseUrl.trim(),
       supabaseAnonKey: supabaseKey.trim(),
+      cartoApiKey: cartoKey.trim(),
       floatingOverlayEnabled: floatingOverlay,
       store: {
         storeId: storeId.trim() || settings.store.storeId,
@@ -288,6 +291,19 @@ export function SettingsModal({
               type="text"
               value={supabaseKey}
               onChange={(e) => setSupabaseKey(e.target.value)}
+              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-mono text-[var(--ink-primary)]"
+            />
+          </div>
+          <div>
+            <label htmlFor="carto-key-input" className="mb-1 block text-xs font-bold text-[var(--ink-muted)]">
+              CARTO Basemap Key (optional)
+            </label>
+            <input
+              id="carto-key-input"
+              type="text"
+              value={cartoKey}
+              onChange={(e) => setCartoKey(e.target.value)}
+              placeholder="Leave blank to use watermark-free Esri tiles"
               className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-mono text-[var(--ink-primary)]"
             />
           </div>

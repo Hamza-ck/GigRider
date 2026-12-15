@@ -11,6 +11,7 @@ interface LiveQueueMapProps {
   selfLng: number;
   hasGpsFix: boolean;
   isDark: boolean;
+  cartoApiKey: string;
   expanded: boolean;
   focusTarget: { lat: number; lng: number; seq: number } | null;
   onToggleExpand: () => void;
@@ -34,6 +35,7 @@ export function LiveQueueMap({
   selfLng,
   hasGpsFix,
   isDark,
+  cartoApiKey,
   expanded,
   focusTarget,
   onToggleExpand,
@@ -79,7 +81,7 @@ export function LiveQueueMap({
     };
   }, []);
 
-  // Swap tile theme cleanly when light/dark resolves
+  // Swap tile theme cleanly when light/dark or key changes
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -88,17 +90,33 @@ export function LiveQueueMap({
       map.removeLayer(tileLayerRef.current);
     }
 
-    const tileUrl = isDark
-      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-      : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+    const trimmedKey = cartoApiKey.trim();
+    let layer: L.TileLayer;
+    if (trimmedKey) {
+      const encodedKey = encodeURIComponent(trimmedKey);
+      const tileUrl = isDark
+        ? `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${encodedKey}`
+        : `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${encodedKey}`;
+      layer = L.tileLayer(tileUrl, {
+        subdomains: 'abcd',
+        maxZoom: 19,
+        maxNativeZoom: 19,
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+      });
+    } else {
+      const tileUrl = isDark
+        ? 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
+        : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+      layer = L.tileLayer(tileUrl, {
+        maxZoom: 19,
+        maxNativeZoom: isDark ? 16 : 17,
+        attribution: 'Tiles &copy; Esri &amp; OpenStreetMap',
+      });
+    }
 
-    const layer = L.tileLayer(tileUrl, {
-      subdomains: 'abcd',
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-    }).addTo(map);
+    layer.addTo(map);
     tileLayerRef.current = layer;
-  }, [isDark]);
+  }, [isDark, cartoApiKey]);
 
   // Draw store geofence rings (200m auto-queue zone + 280m exit hysteresis)
   useEffect(() => {

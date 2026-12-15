@@ -291,6 +291,7 @@ class MainActivity : ComponentActivity() {
                         store = updatedStore,
                         supabaseUrl = obj.optString("supabaseUrl", current.supabaseUrl).trim(),
                         supabaseAnonKey = obj.optString("supabaseAnonKey", current.supabaseAnonKey).trim(),
+                        cartoApiKey = obj.optString("cartoApiKey", current.cartoApiKey).trim(),
                         floatingOverlayEnabled = obj.optBoolean(
                             "floatingOverlayEnabled",
                             current.floatingOverlayEnabled

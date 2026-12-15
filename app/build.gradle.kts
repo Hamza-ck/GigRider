@@ -9,6 +9,9 @@ val supabaseUrl = (project.findProperty("SUPABASE_URL") as String? ?: System.get
 val supabaseAnonKey = (project.findProperty("SUPABASE_ANON_KEY") as String? ?: System.getenv("SUPABASE_ANON_KEY") ?: "")
     .trim()
     .replace("\"", "\\\"")
+val cartoApiKey = (project.findProperty("CARTO_API_KEY") as String? ?: System.getenv("CARTO_API_KEY") ?: "")
+    .trim()
+    .replace("\"", "\\\"")
 
 android {
     namespace = "com.example.riderqueue"
@@ -23,6 +26,7 @@ android {
 
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
+        buildConfigField("String", "CARTO_API_KEY", "\"$cartoApiKey\"")
     }
 
     buildTypes {

@@ -38,6 +38,7 @@ const FALLBACK_STATE: RiderAppState = {
     bikeTag: '',
     supabaseUrl: 'https://ladjtpgqjvqoxhwwushx.supabase.co',
     supabaseAnonKey: '',
+    cartoApiKey: '',
     floatingOverlayEnabled: false,
     hasSupabaseConfig: true,
     store: {
@@ -118,6 +119,7 @@ export const bridge = {
     bikeTag: string;
     supabaseUrl: string;
     supabaseAnonKey: string;
+    cartoApiKey: string;
     floatingOverlayEnabled: boolean;
     store: {
       storeId: string;

@@ -13,6 +13,7 @@ data class AppSettings(
     val store: StoreConfig,
     val supabaseUrl: String,
     val supabaseAnonKey: String,
+    val cartoApiKey: String,
     val floatingOverlayEnabled: Boolean
 ) {
     val hasSupabaseConfig: Boolean
@@ -46,8 +47,10 @@ class SettingsStore(context: Context) {
 
         val savedUrl = prefs.getString(KEY_SUPABASE_URL, null)?.trim().orEmpty()
         val savedKey = prefs.getString(KEY_SUPABASE_ANON_KEY, null)?.trim().orEmpty()
+        val savedCarto = prefs.getString(KEY_CARTO_API_KEY, null)?.trim()
         val supabaseUrl = savedUrl.ifBlank { Config.DEFAULT_SUPABASE_URL }
         val supabaseKey = savedKey.ifBlank { Config.DEFAULT_SUPABASE_ANON_KEY }
+        val cartoKey = savedCarto ?: Config.DEFAULT_CARTO_API_KEY
         val overlayEnabled = prefs.getBoolean(KEY_FLOATING_OVERLAY, false)
 
         return AppSettings(
@@ -64,6 +67,7 @@ class SettingsStore(context: Context) {
             ),
             supabaseUrl = supabaseUrl,
             supabaseAnonKey = supabaseKey,
+            cartoApiKey = cartoKey,
             floatingOverlayEnabled = overlayEnabled
         )
     }
@@ -74,6 +78,7 @@ class SettingsStore(context: Context) {
         store: StoreConfig,
         supabaseUrl: String,
         supabaseAnonKey: String,
+        cartoApiKey: String,
         floatingOverlayEnabled: Boolean
     ): AppSettings {
         prefs.edit()
@@ -85,6 +90,7 @@ class SettingsStore(context: Context) {
             .putString(KEY_STORE_LNG, store.lng.toString())
             .putString(KEY_SUPABASE_URL, supabaseUrl.trim())
             .putString(KEY_SUPABASE_ANON_KEY, supabaseAnonKey.trim())
+            .putString(KEY_CARTO_API_KEY, cartoApiKey.trim())
             .putBoolean(KEY_FLOATING_OVERLAY, floatingOverlayEnabled)
             .apply()
         return load()
@@ -111,6 +117,7 @@ class SettingsStore(context: Context) {
         private const val KEY_STORE_LNG = "store_lng"
         private const val KEY_SUPABASE_URL = "supabase_url"
         private const val KEY_SUPABASE_ANON_KEY = "supabase_anon_key"
+        private const val KEY_CARTO_API_KEY = "carto_api_key"
         private const val KEY_FLOATING_OVERLAY = "floating_overlay"
     }
 }
