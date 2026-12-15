@@ -1,0 +1,26 @@
+package com.example.riderqueue
+
+object Config {
+    const val DEFAULT_STORE_ID = "blinkit-store-1"
+    const val DEFAULT_STORE_NAME = "Blinkit Dark Store"
+    const val DEFAULT_STORE_LAT = 22.539589297032663
+    const val DEFAULT_STORE_LNG = 88.26112616209282
+
+    // Geofence with hysteresis prevents GPS drift at store parking from resetting queue rank
+    const val ENTER_RADIUS_METERS = 200f
+    const val EXIT_RADIUS_METERS = 280f
+
+    // Two-wheeler ETA speed smoothing bounds
+    const val MIN_SPEED_MS = 3.0f
+    const val MAX_REASONABLE_SPEED_MS = 22.0f
+    const val DEFAULT_PROGRESS_RANGE_METERS = 3000f
+
+    // Heartbeat freshness & stale cleanup windows
+    const val HEARTBEAT_INTERVAL_MS = 5_000L
+    const val STALE_AFTER_MS = 90_000L
+    const val EXPIRE_AFTER_MS = 300_000L
+
+    // Optional build-time defaults injected from GitHub Actions secrets / Gradle properties
+    const val DEFAULT_SUPABASE_URL = BuildConfig.SUPABASE_URL
+    const val DEFAULT_SUPABASE_ANON_KEY = BuildConfig.SUPABASE_ANON_KEY
+}
