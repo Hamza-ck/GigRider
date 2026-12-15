@@ -20,7 +20,11 @@ object Config {
     const val STALE_AFTER_MS = 90_000L
     const val EXPIRE_AFTER_MS = 300_000L
 
-    // Optional build-time defaults injected from GitHub Actions secrets / Gradle properties
-    const val DEFAULT_SUPABASE_URL = BuildConfig.SUPABASE_URL
-    const val DEFAULT_SUPABASE_ANON_KEY = BuildConfig.SUPABASE_ANON_KEY
+    // Live GigRider Supabase project defaults (publishable key is safe for public clients with RLS)
+    val DEFAULT_SUPABASE_URL: String = BuildConfig.SUPABASE_URL.ifBlank {
+        "https://ladjtpgqjvqoxhwwushx.supabase.co"
+    }
+    val DEFAULT_SUPABASE_ANON_KEY: String = BuildConfig.SUPABASE_ANON_KEY.ifBlank {
+        "sb_publishable_eXqvH92DOON1_13drMbfSw_Az1Bwnd6"
+    }
 }

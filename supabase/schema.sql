@@ -1,5 +1,4 @@
 -- Blinkit Rider Queue Leaderboard - Supabase Schema & Realtime Setup
--- Run this once in your Supabase Dashboard -> SQL Editor.
 
 create table if not exists public.rider_queue (
     rider_id text primary key,
@@ -19,8 +18,9 @@ create table if not exists public.rider_queue (
     updated_at timestamptz not null default now()
 );
 
-create index if not exists idx_rider_queue_store_status_updated
-    on public.rider_queue (store_id, status, updated_at desc);
+create index if not exists idx_rider_queue_active_store
+    on public.rider_queue (store_id, status, updated_at desc)
+    where status in ('WAITING', 'RETURNING', 'ON_DELIVERY');
 
 -- Ensure filtered Supabase Realtime postgres_changes receive full row payloads
 alter table public.rider_queue replica identity full;
@@ -29,6 +29,7 @@ alter table public.rider_queue replica identity full;
 create or replace function public.handle_rider_queue_timestamps()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 declare
     now_ms bigint := (extract(epoch from now()) * 1000)::bigint;
@@ -64,20 +65,23 @@ create trigger trg_rider_queue_timestamps
 before insert or update on public.rider_queue
 for each row execute function public.handle_rider_queue_timestamps();
 
--- Enable Row Level Security
+-- Expose table explicitly to Data API roles with RLS enforced
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on table public.rider_queue to anon, authenticated;
+
 alter table public.rider_queue enable row level security;
 
--- Frictionless store-level policies for anon/authenticated rider clients.
--- Note: For production hardening, enable Supabase Anonymous Sign-Ins and restrict
--- insert/update/delete to `auth.uid()::text = rider_id`.
+-- Store-level policies for anon/authenticated rider clients.
+-- Note: For stricter production auth, enable Supabase Anonymous Sign-Ins and
+-- restrict insert/update to `(select auth.uid())::text = rider_id`.
 drop policy if exists "rider_queue_select_all" on public.rider_queue;
 create policy "rider_queue_select_all"
     on public.rider_queue for select
     to anon, authenticated
     using (true);
 
-drop policy if exists "rider_queue_insert_all" on public.rider_queue;
-create policy "rider_queue_insert_all"
+drop policy if exists "rider_queue_insert_valid" on public.rider_queue;
+create policy "rider_queue_insert_valid"
     on public.rider_queue for insert
     to anon, authenticated
     with check (
@@ -86,22 +90,19 @@ create policy "rider_queue_insert_all"
         and length(trim(rider_name)) > 0
     );
 
-drop policy if exists "rider_queue_update_all" on public.rider_queue;
-create policy "rider_queue_update_all"
+drop policy if exists "rider_queue_update_valid" on public.rider_queue;
+create policy "rider_queue_update_valid"
     on public.rider_queue for update
     to anon, authenticated
-    using (true)
+    using (
+        length(trim(rider_id)) > 0
+        and length(trim(store_id)) > 0
+    )
     with check (
         length(trim(rider_id)) > 0
         and length(trim(store_id)) > 0
         and length(trim(rider_name)) > 0
     );
-
-drop policy if exists "rider_queue_delete_all" on public.rider_queue;
-create policy "rider_queue_delete_all"
-    on public.rider_queue for delete
-    to anon, authenticated
-    using (true);
 
 -- Add table to Supabase Realtime publication idempotently
 do $$

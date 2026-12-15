@@ -11,10 +11,8 @@ Configured in [`Config.kt`](app/src/main/java/com/example/riderqueue/Config.kt):
 - Geofence enter radius: `200m` (`280m` exit hysteresis to prevent GPS jitter at store parking)
 
 ## Live Shared Sync (Supabase Postgres + Realtime)
-1. Run [`supabase/schema.sql`](supabase/schema.sql) once in your Supabase SQL Editor.
-2. Configure your **Supabase Project URL** and **Supabase Anon Key** either:
-   - Directly inside the app (**Settings** icon -> paste URL & Anon Key), or
-   - As GitHub Actions repository secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` before building the APK.
+Pre-configured out of the box to connect to the `GigRider` Supabase project (`https://ladjtpgqjvqoxhwwushx.supabase.co`) using its publishable key and RLS-protected [`supabase/schema.sql`](supabase/schema.sql).
+- You can override the project URL or key anytime via **Settings** inside the app or via `SUPABASE_URL` / `SUPABASE_ANON_KEY` GitHub Actions secrets.
 
 ## GitHub Actions Cloud APK Build
 Push to `main` (or trigger `Build RiderQueue APK` manually via **Actions -> Run workflow**).

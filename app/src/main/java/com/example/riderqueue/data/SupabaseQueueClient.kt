@@ -50,16 +50,17 @@ class SupabaseQueueClient(
                 "&status=in.(WAITING,RETURNING,ON_DELIVERY)" +
                 "&select=*"
 
-            val request = Request.Builder()
+            val requestBuilder = Request.Builder()
                 .url(url)
                 .get()
                 .addHeader("apikey", anonKey)
-                .addHeader("Authorization", "Bearer $anonKey")
                 .addHeader("Accept", "application/json")
-                .build()
+            if (!anonKey.startsWith("sb_")) {
+                requestBuilder.addHeader("Authorization", "Bearer $anonKey")
+            }
 
             val localBefore = System.currentTimeMillis()
-            httpClient.newCall(request).execute().use { response ->
+            httpClient.newCall(requestBuilder.build()).execute().use { response ->
                 val localAfter = System.currentTimeMillis()
                 val bodyStr = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
@@ -101,16 +102,17 @@ class SupabaseQueueClient(
                 put("returning_started_at", entry.returningStartedAtMs)
             }
 
-            val request = Request.Builder()
+            val requestBuilder = Request.Builder()
                 .url(url)
                 .post(payload.toString().toRequestBody(jsonMediaType))
                 .addHeader("apikey", anonKey)
-                .addHeader("Authorization", "Bearer $anonKey")
                 .addHeader("Content-Type", "application/json")
                 .addHeader("Prefer", "resolution=merge-duplicates,return=representation")
-                .build()
+            if (!anonKey.startsWith("sb_")) {
+                requestBuilder.addHeader("Authorization", "Bearer $anonKey")
+            }
 
-            httpClient.newCall(request).execute().use { response ->
+            httpClient.newCall(requestBuilder.build()).execute().use { response ->
                 val bodyStr = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
                     throw IllegalStateException("Supabase UPSERT ${response.code}: $bodyStr")
@@ -147,34 +149,41 @@ class SupabaseQueueClient(
             request,
             object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
+                    val payloadObj = JSONObject().apply {
+                        if (!anonKey.startsWith("sb_")) {
+                            put("access_token", anonKey)
+                        }
+                        put(
+                            "config",
+                            JSONObject().apply {
+                                put("broadcast", JSONObject().apply {
+                                    put("ack", false)
+                                    put("self", false)
+                                })
+                                put("presence", JSONObject().apply {
+                                    put("enabled", false)
+                                })
+                                put("private", false)
+                                put(
+                                    "postgres_changes",
+                                    JSONArray().put(
+                                        JSONObject().apply {
+                                            put("event", "*")
+                                            put("schema", "public")
+                                            put("table", "rider_queue")
+                                            put("filter", "store_id=eq.$storeId")
+                                        }
+                                    )
+                                )
+                            }
+                        )
+                    }
                     val joinMsg = JSONObject().apply {
                         put("topic", topic)
                         put("event", "phx_join")
                         put("ref", joinRef)
-                        put(
-                            "payload",
-                            JSONObject().apply {
-                                put("access_token", anonKey)
-                                put(
-                                    "config",
-                                    JSONObject().apply {
-                                        put("broadcast", JSONObject().apply { put("self", false) })
-                                        put("presence", JSONObject().apply { put("key", "") })
-                                        put(
-                                            "postgres_changes",
-                                            JSONArray().put(
-                                                JSONObject().apply {
-                                                    put("event", "*")
-                                                    put("schema", "public")
-                                                    put("table", "rider_queue")
-                                                    put("filter", "store_id=eq.$storeId")
-                                                }
-                                            )
-                                        )
-                                    }
-                                )
-                            }
-                        )
+                        put("join_ref", joinRef)
+                        put("payload", payloadObj)
                     }
                     webSocket.send(joinMsg.toString())
                 }
@@ -186,11 +195,21 @@ class SupabaseQueueClient(
                         val payload = msg.optJSONObject("payload") ?: return@runCatching
                         when (event) {
                             "phx_reply" -> {
-                                if (msg.optString("ref") == joinRef &&
-                                    payload.optString("status") == "ok"
-                                ) {
-                                    onEvent(RealtimeEvent.Connected)
+                                if (msg.optString("ref") == joinRef) {
+                                    if (payload.optString("status") == "ok") {
+                                        onEvent(RealtimeEvent.Connected)
+                                    } else {
+                                        val reason = payload.optJSONObject("response")
+                                            ?.optString("reason")
+                                            ?.ifBlank { "Realtime join rejected" }
+                                            ?: "Realtime join rejected"
+                                        onEvent(RealtimeEvent.Disconnected(reason))
+                                    }
                                 }
+                            }
+
+                            "phx_close", "phx_error" -> {
+                                onEvent(RealtimeEvent.Disconnected("Realtime channel $event"))
                             }
 
                             "postgres_changes" -> {

@@ -1194,7 +1194,7 @@ private fun SettingsDialog(
                 OutlinedTextField(
                     value = supabaseKey,
                     onValueChange = { supabaseKey = it },
-                    label = { Text("Supabase Anon Key") },
+                    label = { Text("Supabase Publishable / Anon Key") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
