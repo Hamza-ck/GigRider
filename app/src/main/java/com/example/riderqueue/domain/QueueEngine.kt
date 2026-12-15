@@ -347,8 +347,8 @@ object QueueEngine {
                 waitingRank = null,
                 returningRank = null,
                 projectedOverallPosition = null,
-                headline = "Not in Live Queue",
-                subline = "Start GPS or tap Join / Scan QR to enter store queue"
+                headline = "GPS Auto-Queue Paused",
+                subline = "Enable GPS — riders within 200m of store join the queue automatically"
             )
         }
 

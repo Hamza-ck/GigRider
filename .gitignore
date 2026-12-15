@@ -5,6 +5,9 @@
 .DS_Store
 /build/
 /app/build/
+/app/src/main/assets/web/
+/web/node_modules/
+/web/dist/
 captures/
 .externalNativeBuild/
 .cxx/

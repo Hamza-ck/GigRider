@@ -16,9 +16,8 @@ enum class RiderStatus {
 }
 
 enum class CheckInSource(val label: String) {
-    GPS_GEOFENCE("GPS"),
-    QR_SCAN("QR"),
-    MANUAL_TAP("TAP");
+    GPS_GEOFENCE("AUTO GPS"),
+    MANUAL_TAP("MANUAL");
 
     companion object {
         fun fromWire(value: String?): CheckInSource {

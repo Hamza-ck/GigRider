@@ -17,6 +17,7 @@ import android.location.Location
 import android.os.Build
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -91,6 +92,19 @@ class QueueLocationService : Service() {
             .setMinUpdateIntervalMillis(2500L)
             .build()
         runCatching {
+            fused.lastLocation.addOnSuccessListener { loc ->
+                if (loc != null) {
+                    val ageNs = SystemClock.elapsedRealtimeNanos() - loc.elapsedRealtimeNanos
+                    if (ageNs in 0L..120_000_000_000L) {
+                        repository.onLocationReceived(
+                            lat = loc.latitude,
+                            lng = loc.longitude,
+                            speedMs = if (loc.hasSpeed()) loc.speed else 0f,
+                            hasSpeed = loc.hasSpeed()
+                        )
+                    }
+                }
+            }
             fused.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
         }
 

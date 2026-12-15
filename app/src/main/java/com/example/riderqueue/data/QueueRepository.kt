@@ -2,8 +2,8 @@ package com.example.riderqueue.data
 
 import android.content.Context
 import com.example.riderqueue.Config
+import com.example.riderqueue.domain.GeoUtils
 import com.example.riderqueue.domain.LocalTrackingState
-import com.example.riderqueue.domain.QrPayloadParser
 import com.example.riderqueue.domain.QueueEngine
 import com.example.riderqueue.model.CheckInSource
 import com.example.riderqueue.model.ConnectionState
@@ -11,6 +11,8 @@ import com.example.riderqueue.model.LeaderboardSnapshot
 import com.example.riderqueue.model.RiderQueueEntry
 import com.example.riderqueue.model.RiderStatus
 import com.example.riderqueue.model.StoreConfig
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -193,56 +195,6 @@ class QueueRepository private constructor(context: Context) {
         upsertSelfIntoBoard(nextLocal)
         recomputeLeaderboard()
         if (state.settings.hasSupabaseConfig) {
-            pushSelfToSupabase(nextLocal)
-        }
-    }
-
-    fun handleQrPayload(rawPayload: String) {
-        val state = _uiState.value
-        val parsed = QrPayloadParser.parse(rawPayload, state.settings.store)
-        if (parsed == null) {
-            _uiState.update { it.copy(statusBanner = "Empty or unrecognized QR code") }
-            return
-        }
-
-        val updatedStore = state.settings.store.copy(
-            storeId = parsed.storeId,
-            storeName = parsed.storeName ?: state.settings.store.storeName,
-            lat = parsed.lat ?: state.settings.store.lat,
-            lng = parsed.lng ?: state.settings.store.lng
-        )
-        val storeChanged = updatedStore.storeId != state.settings.store.storeId
-        val newSettings = if (storeChanged || parsed.lat != null || parsed.storeName != null) {
-            settingsStore.updateStore(updatedStore)
-        } else {
-            state.settings
-        }
-        if (storeChanged) {
-            remoteEntriesById.clear()
-        }
-
-        val now = currentNowMs()
-        val nextLocal = QueueEngine.checkInWaiting(
-            prev = state.localState,
-            lat = updatedStore.lat,
-            lng = updatedStore.lng,
-            store = updatedStore,
-            source = CheckInSource.QR_SCAN,
-            nowMs = now
-        )
-        _uiState.update {
-            it.copy(
-                settings = newSettings,
-                localState = nextLocal,
-                statusBanner = "QR Check-in verified for ${updatedStore.storeName}"
-            )
-        }
-        if (storeChanged) {
-            restartSyncPipeline()
-        }
-        upsertSelfIntoBoard(nextLocal)
-        recomputeLeaderboard()
-        if (newSettings.hasSupabaseConfig) {
             pushSelfToSupabase(nextLocal)
         }
     }

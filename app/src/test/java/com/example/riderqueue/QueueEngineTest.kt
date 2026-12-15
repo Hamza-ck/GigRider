@@ -98,7 +98,7 @@ class QueueEngineTest {
             lat = lotLat,
             lng = lotLng,
             store = store,
-            source = CheckInSource.QR_SCAN,
+            source = CheckInSource.GPS_GEOFENCE,
             nowMs = t0
         )
         val onDelivery = QueueEngine.markOnDelivery(waiting, lotLat, lotLng, store, t0 + 5_000L)
