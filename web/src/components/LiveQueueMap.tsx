@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import L from 'leaflet';
-import { LocateFixed, Maximize2, Minimize2, Navigation, Store } from 'lucide-react';
+import { LocateFixed, Navigation } from 'lucide-react';
 import type { ReturningRiderItem, StoreConfig, WaitingRiderItem } from '../types';
 
 interface LiveQueueMapProps {
@@ -12,9 +12,7 @@ interface LiveQueueMapProps {
   hasGpsFix: boolean;
   isDark: boolean;
   cartoApiKey: string;
-  expanded: boolean;
   focusTarget: { lat: number; lng: number; seq: number } | null;
-  onToggleExpand: () => void;
   onSelectRider: (riderId: string) => void;
 }
 
@@ -36,9 +34,7 @@ export function LiveQueueMap({
   hasGpsFix,
   isDark,
   cartoApiKey,
-  expanded,
   focusTarget,
-  onToggleExpand,
   onSelectRider,
 }: LiveQueueMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -118,23 +114,12 @@ export function LiveQueueMap({
     tileLayerRef.current = layer;
   }, [isDark, cartoApiKey]);
 
-  // Draw store geofence rings (200m auto-queue zone + 280m exit hysteresis)
+  // Draw only the 200m auto-queue geofence ring and store pin
   useEffect(() => {
     const layer = storeLayerRef.current;
     if (!layer) return;
     layer.clearLayers();
 
-    // 280m exit hysteresis ring
-    L.circle([store.lat, store.lng], {
-      radius: store.exitRadiusMeters,
-      color: '#64748b',
-      weight: 1.5,
-      dashArray: '4 6',
-      fillOpacity: 0.02,
-      interactive: false,
-    }).addTo(layer);
-
-    // 200m auto-queue geofence circle
     L.circle([store.lat, store.lng], {
       radius: store.enterRadiusMeters,
       color: '#16a34a',
@@ -153,12 +138,12 @@ export function LiveQueueMap({
     });
 
     L.marker([store.lat, store.lng], { icon: storeIcon, zIndexOffset: 500 })
-      .bindTooltip(`${escapeHtml(store.storeName)} · 200m Auto-Queue`, {
+      .bindTooltip(escapeHtml(store.storeName), {
         direction: 'top',
         offset: [0, -14],
       })
       .addTo(layer);
-  }, [store.lat, store.lng, store.enterRadiusMeters, store.exitRadiusMeters, store.storeName]);
+  }, [store.lat, store.lng, store.enterRadiusMeters, store.storeName]);
 
   // Build deterministic signature so map markers only re-create when coordinates/ranks change
   const markerSig = useMemo(() => {
@@ -186,13 +171,13 @@ export function LiveQueueMap({
 
     waiting.forEach((item) => {
       boundsPoints.push([item.lat, item.lng]);
-      const safeName = escapeHtml(item.riderName.split(' ')[0]);
+      const label = item.isSelf ? `#${item.waitPosition} YOU` : `#${item.waitPosition}`;
       const pillClass = `rider-map-pill rider-map-pill--waiting${item.isSelf ? ' rider-map-pill--self' : ''}`;
       const icon = L.divIcon({
         className: '',
-        html: `<div class="${pillClass}">#${item.waitPosition} ${item.isSelf ? 'YOU' : safeName}</div>`,
+        html: `<div class="${pillClass}">${label}</div>`,
         iconSize: [0, 0],
-        iconAnchor: [24, 14],
+        iconAnchor: [0, 0],
       });
       const marker = L.marker([item.lat, item.lng], {
         icon,
@@ -204,28 +189,32 @@ export function LiveQueueMap({
     returning.forEach((item) => {
       boundsPoints.push([item.lat, item.lng]);
 
-      // Dynamic heading vector line from returning rider straight to store hub
-      L.polyline(
-        [
-          [item.lat, item.lng],
-          [store.lat, store.lng],
-        ],
-        {
-          color: item.isSelf ? '#facc15' : '#f59e0b',
-          weight: item.isSelf ? 3 : 2,
-          opacity: item.isSelf ? 0.9 : 0.65,
-          dashArray: '6 6',
-          interactive: false,
-        }
-      ).addTo(layer);
+      if (item.isSelf) {
+        L.polyline(
+          [
+            [item.lat, item.lng],
+            [store.lat, store.lng],
+          ],
+          {
+            color: '#047857',
+            weight: 3,
+            opacity: 0.9,
+            dashArray: '6 6',
+            interactive: false,
+          }
+        ).addTo(layer);
+      }
 
-      const safeName = escapeHtml(item.riderName.split(' ')[0]);
+      const etaText = escapeHtml(item.etaCompact);
+      const label = item.isSelf
+        ? `#${item.projectedOverallPosition} · ${etaText} · YOU`
+        : `#${item.projectedOverallPosition} · ${etaText}`;
       const pillClass = `rider-map-pill rider-map-pill--returning${item.isSelf ? ' rider-map-pill--self' : ''}`;
       const icon = L.divIcon({
         className: '',
-        html: `<div class="${pillClass}">#${item.projectedOverallPosition} · ${escapeHtml(item.etaCompact)} · ${item.isSelf ? 'YOU' : safeName}</div>`,
+        html: `<div class="${pillClass}">${label}</div>`,
         iconSize: [0, 0],
-        iconAnchor: [38, 14],
+        iconAnchor: [0, 0],
       });
       const marker = L.marker([item.lat, item.lng], {
         icon,
@@ -234,7 +223,6 @@ export function LiveQueueMap({
       marker.on('click', () => onSelectRider(item.riderId));
     });
 
-    // Show self live GPS pin even when ON_DELIVERY or offline with a fix
     if (
       hasGpsFix &&
       !waiting.some((x) => x.isSelf) &&
@@ -243,9 +231,9 @@ export function LiveQueueMap({
       boundsPoints.push([selfLat, selfLng]);
       const selfIcon = L.divIcon({
         className: '',
-        html: `<div class="rider-map-pill rider-map-pill--self" style="background:#1e293b;color:#f8fafc;">YOU</div>`,
+        html: `<div class="rider-map-pill rider-map-pill--self" style="background:#0f172a;color:#ffffff;">YOU</div>`,
         iconSize: [0, 0],
-        iconAnchor: [18, 14],
+        iconAnchor: [0, 0],
       });
       L.marker([selfLat, selfLng], { icon: selfIcon, zIndexOffset: 900 }).addTo(layer);
     }
@@ -259,16 +247,6 @@ export function LiveQueueMap({
       }
     }
   }, [markerSig, waiting, returning, hasGpsFix, selfLat, selfLng, store.lat, store.lng, onSelectRider]);
-
-  // Resize Leaflet cleanly after Framer height transition
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const timer = window.setTimeout(() => {
-      map.invalidateSize({ animate: !prefersReducedMotion });
-    }, 260);
-    return () => window.clearTimeout(timer);
-  }, [expanded, prefersReducedMotion]);
 
   // Smooth flyTo when tapping a rider card
   useEffect(() => {
@@ -298,13 +276,6 @@ export function LiveQueueMap({
     }
   };
 
-  const handleCenterStore = () => {
-    const map = mapRef.current;
-    if (!map) return;
-    if (prefersReducedMotion) map.setView([store.lat, store.lng], 16);
-    else map.flyTo([store.lat, store.lng], 16, { duration: 0.45 });
-  };
-
   const handleCenterSelf = () => {
     const map = mapRef.current;
     if (!map || !hasGpsFix) return;
@@ -315,8 +286,7 @@ export function LiveQueueMap({
   return (
     <section
       aria-label="Live store queue map"
-      className="relative w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-sm transition-[height] duration-300"
-      style={{ height: expanded ? 'min(60dvh, 460px)' : '250px' }}
+      className="relative h-[220px] w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-sm"
     >
       <div
         ref={containerRef}
@@ -326,60 +296,24 @@ export function LiveQueueMap({
         tabIndex={0}
       />
 
-      {/* Top-left legend pill */}
-      <div className="pointer-events-none absolute left-3 top-3 z-[450] flex flex-wrap items-center gap-1.5">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/85 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur">
-          <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
-          200m Auto-Queue
-        </span>
-        {returning.length > 0 && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/85 px-2.5 py-1 text-[11px] font-bold text-amber-300 backdrop-blur">
-            <span className="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />
-            {returning.length} En Route
-          </span>
-        )}
-      </div>
-
-      {/* Top-right floating map controls (>= 44px on touch) */}
       <div className="absolute right-2.5 top-2.5 z-[450] flex flex-col gap-1.5">
-        <button
-          type="button"
-          onClick={onToggleExpand}
-          aria-label={expanded ? 'Collapse map view' : 'Expand map view'}
-          className="flex items-center justify-center rounded-xl border border-slate-700/60 bg-slate-950/85 p-2 text-white shadow-md backdrop-blur active:scale-95"
-        >
-          {expanded ? (
-            <Minimize2 className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <Maximize2 className="h-4 w-4" aria-hidden="true" />
-          )}
-        </button>
         <button
           type="button"
           onClick={handleFitAll}
           aria-label="Fit store and all riders on map"
-          className="flex items-center justify-center rounded-xl border border-slate-700/60 bg-slate-950/85 p-2 text-white shadow-md backdrop-blur active:scale-95"
+          className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-slate-950/55 text-white shadow-sm backdrop-blur-sm active:scale-95"
         >
           <Navigation className="h-4 w-4" aria-hidden="true" />
         </button>
         <button
           type="button"
-          onClick={handleCenterStore}
-          aria-label="Center map on store geofence"
-          className="flex items-center justify-center rounded-xl border border-slate-700/60 bg-slate-950/85 p-2 text-amber-300 shadow-md backdrop-blur active:scale-95"
+          onClick={handleCenterSelf}
+          disabled={!hasGpsFix}
+          aria-label="Center map on my location"
+          className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-slate-950/55 text-emerald-400 shadow-sm backdrop-blur-sm active:scale-95 disabled:opacity-40"
         >
-          <Store className="h-4 w-4" aria-hidden="true" />
+          <LocateFixed className="h-4 w-4" aria-hidden="true" />
         </button>
-        {hasGpsFix && (
-          <button
-            type="button"
-            onClick={handleCenterSelf}
-            aria-label="Center map on my location"
-            className="flex items-center justify-center rounded-xl border border-slate-700/60 bg-slate-950/85 p-2 text-emerald-400 shadow-md backdrop-blur active:scale-95"
-          >
-            <LocateFixed className="h-4 w-4" aria-hidden="true" />
-          </button>
-        )}
       </div>
     </section>
   );

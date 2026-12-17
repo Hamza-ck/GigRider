@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { bridge } from '../bridge';
 import type { RiderAppState, ThemePreference } from '../types';
 
@@ -19,6 +19,7 @@ export function SettingsModal({
   onClose,
 }: SettingsModalProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const advancedRef = useRef<HTMLDetailsElement | null>(null);
   const { settings, permissions } = appState;
 
   const [riderName, setRiderName] = useState(settings.riderName);
@@ -44,6 +45,9 @@ export function SettingsModal({
       setSupabaseKey(settings.supabaseAnonKey);
       setCartoKey(settings.cartoApiKey);
       setFloatingOverlay(settings.floatingOverlayEnabled);
+      if (advancedRef.current) {
+        advancedRef.current.open = false;
+      }
     }
   }, [open, settings]);
 
@@ -131,188 +135,82 @@ export function SettingsModal({
       ref={dialogRef}
       {...({ closedby: 'any' } as Record<string, string>)}
       aria-labelledby="settings-modal-title"
-      className="m-auto w-[min(94vw,28rem)] max-h-[88dvh] overflow-y-auto rounded-3xl p-0 shadow-2xl"
+      className="fixed inset-x-0 bottom-0 top-auto m-0 w-full max-w-none max-h-[88dvh] overflow-hidden rounded-t-2xl rounded-b-none p-0 shadow-2xl sm:inset-auto sm:m-auto sm:w-[min(94vw,28rem)] sm:max-w-[28rem] sm:rounded-2xl"
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-5">
-        <div className="flex items-center justify-between gap-3">
-          <h1 id="settings-modal-title" className="text-lg font-black text-[var(--ink-primary)]">
-            Rider &amp; Store Settings
-          </h1>
-          <button
-            type="button"
-            onClick={() => dialogRef.current?.close()}
-            aria-label="Close settings"
-            className="flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 text-[var(--ink-primary)]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* Appearance tri-state selector (dark-mode-toggle guidance) */}
-        <fieldset className="space-y-1.5">
-          <legend className="text-xs font-bold uppercase tracking-wide text-[var(--ink-muted)]">
-            Appearance
-          </legend>
-          <div className="grid grid-cols-3 gap-2">
-            {(['system', 'light', 'dark'] as ThemePreference[]).map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                aria-pressed={themePreference === opt}
-                onClick={() => onChangeTheme(opt)}
-                className={`rounded-xl border px-3 py-2 text-xs font-bold capitalize ${
-                  themePreference === opt
-                    ? 'border-yellow-400 bg-yellow-400/20 text-[var(--ink-primary)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--ink-muted)]'
-                }`}
-              >
-                {opt}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        <div className="space-y-3">
-          <div>
-            <label htmlFor="rider-name-input" className="mb-1 block text-xs font-bold text-[var(--ink-muted)]">
-              Rider Name
-            </label>
-            <input
-              id="rider-name-input"
-              type="text"
-              required
-              autoFocus
-              value={riderName}
-              onChange={(e) => setRiderName(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-sm font-semibold text-[var(--ink-primary)]"
-            />
+      <form onSubmit={handleSubmit} className="flex max-h-[88dvh] flex-col">
+        <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-4 pt-4">
+          <div className="flex items-center justify-between gap-3">
+            <h1 id="settings-modal-title" className="text-lg font-bold text-[var(--ink-primary)]">
+              Settings
+            </h1>
+            <button
+              type="button"
+              onClick={() => dialogRef.current?.close()}
+              aria-label="Close settings"
+              className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
 
-          <div>
-            <label htmlFor="bike-tag-input" className="mb-1 block text-xs font-bold text-[var(--ink-muted)]">
-              Bike / Tag (optional)
-            </label>
-            <input
-              id="bike-tag-input"
-              type="text"
-              value={bikeTag}
-              onChange={(e) => setBikeTag(e.target.value)}
-              placeholder="e.g. WB-02"
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-sm font-semibold text-[var(--ink-primary)]"
-            />
-          </div>
-        </div>
-
-        <div className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
-          <div className="text-xs font-bold uppercase tracking-wide text-[var(--ink-muted)]">
-            Store Auto-Queue Geofence (200m)
-          </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-3">
             <div>
-              <label htmlFor="store-name-input" className="mb-1 block text-xs font-bold text-[var(--ink-muted)]">
-                Store Name
+              <label htmlFor="rider-name-input" className="mb-1 block text-xs font-semibold text-[var(--ink-muted)]">
+                Rider Name
               </label>
               <input
-                id="store-name-input"
+                id="rider-name-input"
                 type="text"
                 required
-                value={storeName}
-                onChange={(e) => setStoreName(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                value={riderName}
+                onChange={(e) => setRiderName(e.target.value)}
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-sm font-medium text-[var(--ink-primary)]"
               />
             </div>
+
             <div>
-              <label htmlFor="store-id-input" className="mb-1 block text-xs font-bold text-[var(--ink-muted)]">
-                Store ID
+              <label htmlFor="bike-tag-input" className="mb-1 block text-xs font-semibold text-[var(--ink-muted)]">
+                Bike Tag (optional)
               </label>
               <input
-                id="store-id-input"
+                id="bike-tag-input"
                 type="text"
-                required
-                value={storeId}
-                onChange={(e) => setStoreId(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                value={bikeTag}
+                onChange={(e) => setBikeTag(e.target.value)}
+                placeholder="e.g. WB-02"
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-sm font-medium text-[var(--ink-primary)]"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label htmlFor="store-lat-input" className="mb-1 block text-xs font-bold text-[var(--ink-muted)]">
-                Store Latitude
-              </label>
-              <input
-                id="store-lat-input"
-                type="text"
-                inputMode="decimal"
-                value={storeLat}
-                onChange={(e) => setStoreLat(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-mono text-[var(--ink-primary)]"
-              />
+          <fieldset className="space-y-1.5">
+            <legend className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+              Appearance
+            </legend>
+            <div className="grid grid-cols-3 gap-2">
+              {(['system', 'light', 'dark'] as ThemePreference[]).map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  aria-pressed={themePreference === opt}
+                  onClick={() => onChangeTheme(opt)}
+                  className={`rounded-xl border px-3 py-2.5 text-xs font-semibold capitalize ${
+                    themePreference === opt
+                      ? 'border-emerald-700 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400 dark:text-emerald-400'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--ink-muted)]'
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
             </div>
-            <div>
-              <label htmlFor="store-lng-input" className="mb-1 block text-xs font-bold text-[var(--ink-muted)]">
-                Store Longitude
-              </label>
-              <input
-                id="store-lng-input"
-                type="text"
-                inputMode="decimal"
-                value={storeLng}
-                onChange={(e) => setStoreLng(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-mono text-[var(--ink-primary)]"
-              />
-            </div>
-          </div>
-        </div>
+          </fieldset>
 
-        <div className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
-          <div className="text-xs font-bold uppercase tracking-wide text-[var(--ink-muted)]">
-            Live Supabase Sync
-          </div>
-          <div>
-            <label htmlFor="supabase-url-input" className="mb-1 block text-xs font-bold text-[var(--ink-muted)]">
-              Project URL
-            </label>
-            <input
-              id="supabase-url-input"
-              type="url"
-              value={supabaseUrl}
-              onChange={(e) => setSupabaseUrl(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-mono text-[var(--ink-primary)]"
-            />
-          </div>
-          <div>
-            <label htmlFor="supabase-key-input" className="mb-1 block text-xs font-bold text-[var(--ink-muted)]">
-              Publishable / Anon Key
-            </label>
-            <input
-              id="supabase-key-input"
-              type="text"
-              value={supabaseKey}
-              onChange={(e) => setSupabaseKey(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-mono text-[var(--ink-primary)]"
-            />
-          </div>
-          <div>
-            <label htmlFor="carto-key-input" className="mb-1 block text-xs font-bold text-[var(--ink-muted)]">
-              CARTO Basemap Key (optional)
-            </label>
-            <input
-              id="carto-key-input"
-              type="text"
-              value={cartoKey}
-              onChange={(e) => setCartoKey(e.target.value)}
-              placeholder="Leave blank to use watermark-free Esri tiles"
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-mono text-[var(--ink-primary)]"
-            />
-          </div>
-
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
             <div className="min-w-0 flex-1">
               <label
                 htmlFor="floating-pill-switch"
-                className="block text-sm font-bold text-[var(--ink-primary)]"
+                className="block text-sm font-semibold text-[var(--ink-primary)]"
               >
                 Floating Queue Pill
               </label>
@@ -337,19 +235,132 @@ export function SettingsModal({
               }}
             />
           </div>
+
+          <details
+            ref={advancedRef}
+            className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-3.5 py-1"
+          >
+            <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between text-xs font-bold uppercase tracking-wide text-[var(--ink-muted)]">
+              <span>Advanced</span>
+              <ChevronDown
+                className="h-4 w-4 transition-transform group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+
+            <div className="space-y-3 pb-3 pt-2">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label htmlFor="store-name-input" className="mb-1 block text-xs font-semibold text-[var(--ink-muted)]">
+                    Store Name
+                  </label>
+                  <input
+                    id="store-name-input"
+                    type="text"
+                    required
+                    value={storeName}
+                    onChange={(e) => setStoreName(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="store-id-input" className="mb-1 block text-xs font-semibold text-[var(--ink-muted)]">
+                    Store ID
+                  </label>
+                  <input
+                    id="store-id-input"
+                    type="text"
+                    required
+                    value={storeId}
+                    onChange={(e) => setStoreId(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label htmlFor="store-lat-input" className="mb-1 block text-xs font-semibold text-[var(--ink-muted)]">
+                    Store Latitude
+                  </label>
+                  <input
+                    id="store-lat-input"
+                    type="text"
+                    inputMode="decimal"
+                    value={storeLat}
+                    onChange={(e) => setStoreLat(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-mono text-[var(--ink-primary)]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="store-lng-input" className="mb-1 block text-xs font-semibold text-[var(--ink-muted)]">
+                    Store Longitude
+                  </label>
+                  <input
+                    id="store-lng-input"
+                    type="text"
+                    inputMode="decimal"
+                    value={storeLng}
+                    onChange={(e) => setStoreLng(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-mono text-[var(--ink-primary)]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="supabase-url-input" className="mb-1 block text-xs font-semibold text-[var(--ink-muted)]">
+                  Supabase URL
+                </label>
+                <input
+                  id="supabase-url-input"
+                  type="url"
+                  value={supabaseUrl}
+                  onChange={(e) => setSupabaseUrl(e.target.value)}
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-mono text-[var(--ink-primary)]"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="supabase-key-input" className="mb-1 block text-xs font-semibold text-[var(--ink-muted)]">
+                  Publishable / Anon Key
+                </label>
+                <input
+                  id="supabase-key-input"
+                  type="text"
+                  value={supabaseKey}
+                  onChange={(e) => setSupabaseKey(e.target.value)}
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-mono text-[var(--ink-primary)]"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="carto-key-input" className="mb-1 block text-xs font-semibold text-[var(--ink-muted)]">
+                  CARTO Basemap Key (optional)
+                </label>
+                <input
+                  id="carto-key-input"
+                  type="text"
+                  value={cartoKey}
+                  onChange={(e) => setCartoKey(e.target.value)}
+                  placeholder="Leave blank to use watermark-free Esri tiles"
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-mono text-[var(--ink-primary)]"
+                />
+              </div>
+            </div>
+          </details>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-2">
+        <div className="sticky bottom-0 flex shrink-0 items-center justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 pb-[max(0.9rem,env(safe-area-inset-bottom,0px))] pt-3">
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-bold text-[var(--ink-primary)]"
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--ink-primary)]"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-extrabold text-white shadow-sm"
+            className="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white"
           >
             Save
           </button>

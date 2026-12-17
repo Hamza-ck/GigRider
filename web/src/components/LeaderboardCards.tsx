@@ -22,19 +22,15 @@ export function WaitingRiderCard({ item, selected, onSelect }: WaitingCardProps)
       <button
         type="button"
         onClick={onSelect}
-        className={`flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left transition-colors ${
-          item.isSelf
-            ? 'border-yellow-400 bg-[var(--bg-surface)] ring-2 ring-yellow-400/35'
-            : selected
-              ? 'border-emerald-500 bg-[var(--bg-surface)]'
-              : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+        className={`flex w-full items-center gap-3 rounded-2xl border border-[var(--border-subtle)] p-3.5 text-left transition-colors ${
+          item.isSelf || selected ? 'bg-emerald-500/[0.06]' : 'bg-[var(--bg-surface)]'
         }`}
       >
         <div
           className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-black ${
             isFirst
-              ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
-              : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+              ? 'bg-emerald-700 text-white'
+              : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
           }`}
         >
           #{item.waitPosition}
@@ -42,42 +38,40 @@ export function WaitingRiderCard({ item, selected, onSelect }: WaitingCardProps)
 
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="truncate text-sm font-extrabold text-[var(--ink-primary)]">
+            <span className="truncate text-sm font-bold text-[var(--ink-primary)]">
               {item.riderName}
             </span>
             {item.isSelf && (
-              <span className="rounded-md bg-yellow-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
+              <span className="rounded-md bg-[var(--ink-primary)] px-1.5 py-0.5 text-xs font-bold text-[var(--bg-surface)]">
                 YOU
               </span>
             )}
             {isFirst && (
-              <span className="rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-black text-white">
-                NEXT UP
+              <span className="rounded-md bg-emerald-700 px-1.5 py-0.5 text-xs font-bold text-white">
+                NEXT
               </span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[var(--ink-muted)]">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[var(--ink-muted)]">
             {item.bikeTag && <span>{item.bikeTag} ·</span>}
-            <span className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-bold">
-              {item.checkInSource}
-            </span>
+            <span>{item.checkInSource}</span>
             <span className="inline-flex items-center gap-0.5">
-              <MapPin className="h-3 w-3" aria-hidden="true" />
+              · <MapPin className="h-3 w-3" aria-hidden="true" />
               {item.distanceFormatted}
             </span>
-            <span className={item.isStale ? 'font-bold text-red-500' : ''}>
+            <span className={item.isStale ? 'font-bold text-red-600 dark:text-red-400' : ''}>
               · {item.freshnessLabel}
             </span>
           </div>
         </div>
 
         <div className="shrink-0 text-right">
-          <div className="inline-flex items-center gap-1 text-sm font-black text-[var(--ink-primary)]">
-            <Clock className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+          <div className="inline-flex items-center gap-1 text-sm font-bold text-[var(--ink-primary)]">
+            <Clock className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
             {item.waitFormatted}
           </div>
-          <div className="text-[11px] font-medium text-[var(--ink-muted)]">waiting</div>
+          <div className="text-xs font-medium text-[var(--ink-muted)]">waiting</div>
         </div>
       </button>
     </motion.li>
@@ -104,63 +98,62 @@ export function ReturningRiderCard({ item, selected, onSelect }: ReturningCardPr
       <button
         type="button"
         onClick={onSelect}
-        className={`flex w-full flex-col gap-2.5 rounded-2xl border p-3.5 text-left transition-colors ${
-          item.isSelf
-            ? 'border-yellow-400 bg-[var(--bg-surface)] ring-2 ring-yellow-400/35'
-            : selected
-              ? 'border-amber-500 bg-[var(--bg-surface)]'
-              : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+        className={`flex w-full flex-col gap-2.5 rounded-2xl border border-[var(--border-subtle)] p-3.5 text-left transition-colors ${
+          item.isSelf || selected ? 'bg-emerald-500/[0.06]' : 'bg-[var(--bg-surface)]'
         }`}
       >
         <div className="flex w-full items-center gap-3">
           <div className="flex shrink-0 flex-col items-center">
-            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-500/15 text-sm font-black text-amber-600 dark:text-amber-400">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-sm font-black text-[var(--ink-primary)]">
               #{item.projectedOverallPosition}
             </div>
-            <span className="mt-0.5 text-[10px] font-semibold text-[var(--ink-muted)]">Est</span>
+            <span className="mt-0.5 text-xs font-medium text-[var(--ink-muted)]">Est</span>
           </div>
 
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="truncate text-sm font-extrabold text-[var(--ink-primary)]">
+              <span className="truncate text-sm font-bold text-[var(--ink-primary)]">
                 {item.riderName}
               </span>
               {item.isSelf && (
-                <span className="rounded-md bg-yellow-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
+                <span className="rounded-md bg-[var(--ink-primary)] px-1.5 py-0.5 text-xs font-bold text-[var(--bg-surface)]">
                   YOU
                 </span>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[var(--ink-muted)]">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[var(--ink-muted)]">
               {item.bikeTag && <span>{item.bikeTag} ·</span>}
               <span className="inline-flex items-center gap-0.5 font-semibold text-[var(--ink-primary)]">
-                <Gauge className="h-3 w-3 text-amber-500" aria-hidden="true" />
+                <Gauge className="h-3 w-3 text-[var(--ink-muted)]" aria-hidden="true" />
                 {item.speedFormatted}
               </span>
-              <span className={item.isStale ? 'font-bold text-red-500' : ''}>
+              <span className={item.isStale ? 'font-bold text-red-600 dark:text-red-400' : ''}>
                 · {item.freshnessLabel}
               </span>
             </div>
           </div>
 
           <div className="shrink-0 text-right">
-            <div className="text-base font-black text-amber-500">{item.etaFormatted}</div>
-            <div className="text-xs font-bold text-[var(--ink-primary)]">{item.distanceFormatted}</div>
+            <div className="text-sm font-black text-amber-700 dark:text-amber-400">
+              {item.etaFormatted}
+            </div>
+            <div className="text-xs font-semibold text-[var(--ink-primary)]">
+              {item.distanceFormatted}
+            </div>
           </div>
         </div>
 
-        {/* Dynamic arrival progress bar */}
-        <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
           <motion.div
-            className={`h-full rounded-full ${item.isSelf ? 'bg-yellow-400' : 'bg-amber-500'}`}
+            className="h-full rounded-full bg-emerald-700 dark:bg-emerald-400"
             initial={false}
             animate={{ width: `${pct}%` }}
             transition={{ type: 'spring', stiffness: 180, damping: 24 }}
           />
         </div>
 
-        <div className="flex items-center justify-between text-[11px] font-medium text-[var(--ink-muted)]">
+        <div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)]">
           <span>{item.gapFormatted}</span>
           <span>Return #{item.returningRank}</span>
         </div>

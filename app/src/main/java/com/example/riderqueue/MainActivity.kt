@@ -49,11 +49,7 @@ class MainActivity : ComponentActivity() {
         if (hasLocationPermission) {
             startLocationService()
         } else {
-            Toast.makeText(
-                this,
-                "Location permission is required for automatic store queue check-in & live ETA",
-                Toast.LENGTH_LONG
-            ).show()
+            Toast.makeText(this, "Location permission needed for auto-queue", Toast.LENGTH_LONG).show()
         }
         pushStateToWebView()
     }

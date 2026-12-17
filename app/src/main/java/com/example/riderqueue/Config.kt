@@ -20,14 +20,10 @@ object Config {
     const val STALE_AFTER_MS = 90_000L
     const val EXPIRE_AFTER_MS = 300_000L
 
-    // Live GigRider Supabase project defaults (publishable key is safe for public clients with RLS)
+    // Injected via BuildConfig from GitHub Actions secrets / Gradle properties
     val DEFAULT_SUPABASE_URL: String = BuildConfig.SUPABASE_URL.ifBlank {
         "https://ladjtpgqjvqoxhwwushx.supabase.co"
     }
-    val DEFAULT_SUPABASE_ANON_KEY: String = BuildConfig.SUPABASE_ANON_KEY.ifBlank {
-        "sb_publishable_eXqvH92DOON1_13drMbfSw_Az1Bwnd6"
-    }
-    val DEFAULT_CARTO_API_KEY: String = BuildConfig.CARTO_API_KEY.ifBlank {
-        "cb1_5qsa_1_3e0577e7f1e11a7f99626640"
-    }
+    val DEFAULT_SUPABASE_ANON_KEY: String = BuildConfig.SUPABASE_ANON_KEY
+    val DEFAULT_CARTO_API_KEY: String = BuildConfig.CARTO_API_KEY
 }

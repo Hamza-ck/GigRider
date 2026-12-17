@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import {
   Bike,
-  Gauge,
+  LogOut,
   MapPin,
+  MoreHorizontal,
   Navigation,
   Pause,
   Play,
@@ -16,7 +17,7 @@ import { bridge, readInitialState, subscribeToNativeState } from './bridge';
 import { ReturningRiderCard, WaitingRiderCard } from './components/LeaderboardCards';
 import { LiveQueueMap } from './components/LiveQueueMap';
 import { SettingsModal } from './components/SettingsModal';
-import type { ConnectionState, RiderAppState, RiderStatus, ThemePreference } from './types';
+import type { ConnectionState, RiderAppState, ThemePreference } from './types';
 
 function readThemePreference(): ThemePreference {
   try {
@@ -34,29 +35,16 @@ function resolveIsDark(pref: ThemePreference): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
 }
 
-function connectionBadgeInfo(state: ConnectionState): { label: string; cls: string } {
+function connectionBadgeInfo(state: ConnectionState): { label: string; dotCls: string } {
   switch (state) {
     case 'LIVE_REALTIME':
-      return { label: 'LIVE · RT', cls: 'bg-emerald-500/20 text-emerald-500 border-emerald-500/40' };
+      return { label: 'LIVE · RT', dotCls: 'bg-emerald-600' };
     case 'POLLING_FALLBACK':
-      return { label: 'LIVE · SYNC', cls: 'bg-sky-500/20 text-sky-500 border-sky-500/40' };
+      return { label: 'LIVE · SYNC', dotCls: 'bg-emerald-600' };
     case 'CONNECTING':
-      return { label: 'CONNECTING', cls: 'bg-amber-500/20 text-amber-500 border-amber-500/40' };
+      return { label: 'CONNECTING', dotCls: 'bg-amber-600' };
     case 'UNCONFIGURED':
-      return { label: 'SETUP NEEDED', cls: 'bg-yellow-400/25 text-yellow-600 dark:text-yellow-300 border-yellow-400/50' };
-  }
-}
-
-function statusPillInfo(status: RiderStatus): { label: string; cls: string } {
-  switch (status) {
-    case 'WAITING':
-      return { label: 'AT STORE · IN QUEUE', cls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' };
-    case 'RETURNING':
-      return { label: 'RETURNING · LIVE ETA', cls: 'bg-amber-500/15 text-amber-600 dark:text-amber-400' };
-    case 'ON_DELIVERY':
-      return { label: 'OUT ON DELIVERY', cls: 'bg-sky-500/15 text-sky-600 dark:text-sky-400' };
-    case 'OFFLINE':
-      return { label: 'GPS PAUSED', cls: 'bg-slate-500/15 text-[var(--ink-muted)]' };
+      return { label: 'SETUP NEEDED', dotCls: 'bg-red-600' };
   }
 }
 
@@ -64,10 +52,17 @@ export function App() {
   const [appState, setAppState] = useState<RiderAppState>(() => readInitialState());
   const [themePref, setThemePref] = useState<ThemePreference>(() => readThemePreference());
   const [isDark, setIsDark] = useState<boolean>(() => resolveIsDark(readThemePreference()));
-  const [mapExpanded, setMapExpanded] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedRiderId, setSelectedRiderId] = useState<string | null>(null);
   const [focusTarget, setFocusTarget] = useState<{ lat: number; lng: number; seq: number } | null>(null);
+  const overflowPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  // Conditionally load Popover API polyfill only when native support is absent
+  useEffect(() => {
+    if (!Object.prototype.hasOwnProperty.call(HTMLElement.prototype, 'popover')) {
+      import('@oddbird/popover-polyfill').catch(() => {});
+    }
+  }, []);
 
   // Sync native bridge updates
   useEffect(() => subscribeToNativeState(setAppState), []);
@@ -124,10 +119,44 @@ export function App() {
     };
   }, [themePref]);
 
-  const { leaderboard, settings, localState, permissions } = appState;
+  const { leaderboard, settings, localState } = appState;
   const connBadge = connectionBadgeInfo(appState.connectionState);
-  const selfPill = statusPillInfo(leaderboard.selfPosition.status);
   const hasGpsFix = localState.lastUpdatedAtMs > 0;
+  const selfStatus = leaderboard.selfPosition.status;
+
+  const closeOverflow = () => {
+    const el = overflowPopoverRef.current as (HTMLDivElement & { hidePopover?: () => void }) | null;
+    try {
+      el?.hidePopover?.();
+    } catch {
+      // Ignore if already closed
+    }
+  };
+
+  const primaryAction = (() => {
+    if (!appState.isTrackingServiceRunning || selfStatus === 'OFFLINE') {
+      return {
+        label: 'Start GPS',
+        onClick: () => bridge.startGps(),
+        icon: <Play className="h-4 w-4" aria-hidden="true" />,
+      };
+    }
+    if (selfStatus === 'WAITING') {
+      return {
+        label: 'Got Order',
+        onClick: () => bridge.markOutOnDelivery(),
+        icon: <Bike className="h-4 w-4" aria-hidden="true" />,
+      };
+    }
+    if (selfStatus === 'ON_DELIVERY') {
+      return {
+        label: 'Heading Back',
+        onClick: () => bridge.markHeadingBack(),
+        icon: <Navigation className="h-4 w-4" aria-hidden="true" />,
+      };
+    }
+    return null;
+  })();
 
   const focusRider = (riderId: string, lat: number, lng: number) => {
     setSelectedRiderId(riderId);
@@ -152,22 +181,18 @@ export function App() {
 
   return (
     <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] safe-bottom">
-      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-4 pb-3 backdrop-blur safe-top">
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base font-black tracking-tight text-[var(--ink-primary)]">
-                Store Queue Live
-              </h1>
-              <span
-                className={`rounded-full border px-2 py-0.5 text-[10px] font-black tracking-wide ${connBadge.cls}`}
-              >
-                {connBadge.label}
-              </span>
-            </div>
-            <p className="truncate text-xs font-medium text-[var(--ink-muted)]">
-              {settings.store.storeName} · Auto GPS Geofence (200m)
-            </p>
+      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-4 pb-1.5 pt-[max(6px,env(safe-area-inset-top,0px))] backdrop-blur">
+        <div className="mx-auto flex h-11 max-w-2xl items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <h1 className="min-w-0 truncate text-lg font-bold tracking-tight text-[var(--ink-primary)]">
+              {settings.store.storeName}
+            </h1>
+            <span
+              role="img"
+              aria-label={connBadge.label}
+              title={connBadge.label}
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${connBadge.dotCls}`}
+            />
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
@@ -175,7 +200,7 @@ export function App() {
               type="button"
               onClick={() => bridge.refreshNow()}
               aria-label="Refresh live queue"
-              className="flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 text-[var(--ink-primary)] active:scale-95"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] active:scale-95"
             >
               <RefreshCw
                 className={`h-4 w-4 ${appState.isSyncing ? 'animate-spin' : ''}`}
@@ -186,7 +211,7 @@ export function App() {
               type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label="Open rider and store settings"
-              className="flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 text-[var(--ink-primary)] active:scale-95"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] active:scale-95"
             >
               <Settings className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -194,8 +219,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto flex max-w-2xl flex-col gap-3.5 px-3.5 pt-3.5">
-        {/* Status / Sync banners */}
+      <main className="mx-auto flex max-w-2xl flex-col gap-3 px-4 pt-3">
         <AnimatePresence>
           {appState.statusBanner && (
             <motion.div
@@ -205,7 +229,7 @@ export function App() {
               exit={{ opacity: 0, y: -8 }}
               role="status"
               aria-live="polite"
-              className="flex items-center justify-between gap-2 rounded-2xl border border-yellow-400/60 bg-yellow-400/15 px-3.5 py-2.5 text-xs font-bold text-[var(--ink-primary)]"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--ink-primary)]"
             >
               <span>{appState.statusBanner}</span>
               <button
@@ -225,14 +249,13 @@ export function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               role="alert"
-              className="rounded-2xl border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-xs font-bold text-red-500"
+              className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-semibold text-red-600 dark:text-red-400"
             >
               {appState.syncError}
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* Live Dynamic Map Showcase */}
         <LiveQueueMap
           store={settings.store}
           waiting={leaderboard.waiting}
@@ -242,166 +265,135 @@ export function App() {
           hasGpsFix={hasGpsFix}
           isDark={isDark}
           cartoApiKey={settings.cartoApiKey}
-          expanded={mapExpanded}
           focusTarget={focusTarget}
-          onToggleExpand={() => setMapExpanded((v) => !v)}
           onSelectRider={handleSelectRiderFromMap}
         />
 
-        {/* Auto-GPS Self Telemetry & Controls Card */}
-        <motion.section
-          layout
+        <section
           aria-label="Your live queue status"
-          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm"
+          className="relative rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm"
         >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <span className={`rounded-lg px-2.5 py-1 text-[11px] font-black ${selfPill.cls}`}>
-                {selfPill.label}
-              </span>
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                className="truncate text-xs font-bold text-[var(--ink-muted)] underline-offset-2 hover:underline"
-              >
-                {settings.riderName}
-                {settings.bikeTag ? ` · ${settings.bikeTag}` : ''}
-              </button>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-1">
+              <h2 className="text-lg font-black tracking-tight text-[var(--ink-primary)]">
+                {leaderboard.selfPosition.headline}
+              </h2>
+              <p className="truncate text-xs font-medium text-[var(--ink-muted)]">
+                {leaderboard.selfPosition.subline}
+              </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() =>
-                appState.isTrackingServiceRunning ? bridge.stopGps() : bridge.startGps()
-              }
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition active:scale-95 ${
-                appState.isTrackingServiceRunning
-                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                  : 'bg-yellow-400 text-slate-950 shadow-sm'
-              }`}
-            >
-              {appState.isTrackingServiceRunning ? (
-                <>
-                  <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                  Auto GPS On
-                </>
-              ) : (
-                <>
-                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                  {permissions.hasLocationPermission ? 'Start Auto GPS' : 'Enable GPS'}
-                </>
-              )}
-            </button>
+            <div className="shrink-0">
+              <button
+                type="button"
+                {...({ popovertarget: 'hero-actions-panel' } as Record<string, string>)}
+                aria-label="More queue and GPS actions"
+                className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--ink-muted)] active:scale-95"
+              >
+                <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <div
+                id="hero-actions-panel"
+                ref={overflowPopoverRef}
+                {...({ popover: 'auto' } as Record<string, string>)}
+                className="anchored-overflow-panel min-w-[11.5rem] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 shadow-xl"
+              >
+                <div className="flex flex-col gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeOverflow();
+                      if (appState.isTrackingServiceRunning) {
+                        bridge.stopGps();
+                      } else {
+                        bridge.startGps();
+                      }
+                    }}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
+                  >
+                    {appState.isTrackingServiceRunning ? (
+                      <>
+                        <Pause className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
+                        GPS Pause
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                        Start GPS
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeOverflow();
+                      bridge.leaveQueue();
+                    }}
+                    disabled={selfStatus === 'OFFLINE'}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-red-600 hover:bg-[var(--bg-elevated)] disabled:opacity-40 dark:text-red-400"
+                  >
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                    Leave queue
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="mt-3 space-y-1">
-            <h2 className="text-xl font-black tracking-tight text-[var(--ink-primary)]">
-              {leaderboard.selfPosition.headline}
-            </h2>
-            <p className="text-xs font-medium text-[var(--ink-muted)]">
-              {leaderboard.selfPosition.subline}
-            </p>
-          </div>
-
-          {/* Live coordinate telemetry strip */}
-          <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-[var(--bg-elevated)] p-2.5 text-center">
+          <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-[var(--bg-elevated)] p-3 text-center">
             <div>
-              <div className="text-[10px] font-bold uppercase text-[var(--ink-muted)]">Distance</div>
-              <div className="mt-0.5 inline-flex items-center gap-1 text-xs font-black text-[var(--ink-primary)]">
-                <MapPin className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+              <div className="text-xs font-semibold text-[var(--ink-muted)]">Distance</div>
+              <div className="mt-0.5 inline-flex items-center gap-1 text-sm font-bold text-[var(--ink-primary)]">
+                <MapPin className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
                 {hasGpsFix ? localState.distanceFormatted : 'Waiting fix'}
               </div>
             </div>
             <div>
-              <div className="text-[10px] font-bold uppercase text-[var(--ink-muted)]">Speed</div>
-              <div className="mt-0.5 inline-flex items-center gap-1 text-xs font-black text-[var(--ink-primary)]">
-                <Gauge className="h-3 w-3 text-amber-500" aria-hidden="true" />
-                {hasGpsFix ? localState.speedFormatted : '—'}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] font-bold uppercase text-[var(--ink-muted)]">Return ETA</div>
-              <div className="mt-0.5 inline-flex items-center gap-1 text-xs font-black text-[var(--ink-primary)]">
-                <Navigation className="h-3 w-3 text-sky-500" aria-hidden="true" />
+              <div className="text-xs font-semibold text-[var(--ink-muted)]">ETA</div>
+              <div
+                className={`mt-0.5 inline-flex items-center gap-1 text-sm font-black ${
+                  selfStatus === 'RETURNING'
+                    ? 'text-amber-700 dark:text-amber-400'
+                    : 'text-[var(--ink-primary)]'
+                }`}
+              >
+                <Navigation className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
                 {hasGpsFix ? localState.etaFormatted : '—'}
               </div>
             </div>
           </div>
 
-          {/* Rider quick delivery state controls */}
-          <div className="mt-3 flex flex-wrap gap-2">
+          {primaryAction && (
             <button
               type="button"
-              onClick={() => bridge.markOutOnDelivery()}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-xs font-extrabold text-[var(--ink-primary)] active:scale-95"
+              onClick={primaryAction.onClick}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-sm transition active:scale-[0.98]"
             >
-              <Bike className="h-4 w-4 text-sky-500" aria-hidden="true" />
-              Got Order
+              {primaryAction.icon}
+              {primaryAction.label}
             </button>
-            <button
-              type="button"
-              onClick={() => bridge.markHeadingBack()}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-xs font-extrabold text-[var(--ink-primary)] active:scale-95"
-            >
-              <Navigation className="h-4 w-4 text-amber-500" aria-hidden="true" />
-              Heading Back
-            </button>
-            {leaderboard.selfPosition.status !== 'OFFLINE' && (
-              <button
-                type="button"
-                onClick={() => bridge.leaveQueue()}
-                className="rounded-xl border border-[var(--border-subtle)] px-3 py-2.5 text-xs font-bold text-[var(--ink-muted)] active:scale-95"
-              >
-                Leave
-              </button>
-            )}
-          </div>
-        </motion.section>
-
-        {/* Live Counters */}
-        <section aria-label="Queue totals" className="grid grid-cols-3 gap-2.5">
-          <div className="flex items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5">
-            <span className="text-xs font-bold text-[var(--ink-muted)]">Waiting</span>
-            <span className="rounded-lg bg-emerald-500/15 px-2 py-0.5 text-sm font-black text-emerald-600 dark:text-emerald-400">
-              {leaderboard.waiting.length}
-            </span>
-          </div>
-          <div className="flex items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5">
-            <span className="text-xs font-bold text-[var(--ink-muted)]">Returning</span>
-            <span className="rounded-lg bg-amber-500/15 px-2 py-0.5 text-sm font-black text-amber-600 dark:text-amber-400">
-              {leaderboard.returning.length}
-            </span>
-          </div>
-          <div className="flex items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5">
-            <span className="text-xs font-bold text-[var(--ink-muted)]">Out</span>
-            <span className="rounded-lg bg-sky-500/15 px-2 py-0.5 text-sm font-black text-sky-600 dark:text-sky-400">
-              {leaderboard.onDeliveryCount}
-            </span>
-          </div>
+          )}
         </section>
 
-        {/* Leaderboard Lists with Framer Motion layout animations */}
         <LayoutGroup>
           <section aria-labelledby="waiting-heading" className="space-y-2.5">
-            <div className="flex items-center justify-between px-1">
-              <h2
-                id="waiting-heading"
-                className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[var(--ink-primary)]"
-              >
-                <Store className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-                At Store · Waiting ({leaderboard.waiting.length})
-              </h2>
-              <span className="text-[11px] font-medium text-[var(--ink-muted)]">
-                Auto-joined inside 200m
+            <h2
+              id="waiting-heading"
+              className="inline-flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-wider text-[var(--ink-primary)]"
+            >
+              <Store className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+              <span>At store</span>
+              <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                {leaderboard.waiting.length}
               </span>
-            </div>
+            </h2>
 
             {leaderboard.waiting.length === 0 ? (
-              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-xs font-medium text-[var(--ink-muted)]">
-                No riders inside the 200m store geofence right now.
-              </div>
+              <p className="px-1 text-xs font-medium text-[var(--ink-muted)]">
+                Nobody at the store yet
+              </p>
             ) : (
-              <ol className="flex flex-col gap-2">
+              <ol className="flex flex-col gap-3">
                 <AnimatePresence mode="popLayout">
                   {leaderboard.waiting.map((item) => (
                     <WaitingRiderCard
@@ -417,25 +409,23 @@ export function App() {
           </section>
 
           <section aria-labelledby="returning-heading" className="space-y-2.5 pb-4">
-            <div className="flex items-center justify-between px-1">
-              <h2
-                id="returning-heading"
-                className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[var(--ink-primary)]"
-              >
-                <Bike className="h-4 w-4 text-amber-500" aria-hidden="true" />
-                Returning · Live ETA ({leaderboard.returning.length})
-              </h2>
-              <span className="text-[11px] font-medium text-[var(--ink-muted)]">
-                Tap rider to locate on map
+            <h2
+              id="returning-heading"
+              className="inline-flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-wider text-[var(--ink-primary)]"
+            >
+              <Bike className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
+              <span>Returning</span>
+              <span className="rounded-full bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-bold text-[var(--ink-primary)]">
+                {leaderboard.returning.length}
               </span>
-            </div>
+            </h2>
 
             {leaderboard.returning.length === 0 ? (
-              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-xs font-medium text-[var(--ink-muted)]">
-                No riders currently heading back to the store.
-              </div>
+              <p className="px-1 text-xs font-medium text-[var(--ink-muted)]">
+                No one returning
+              </p>
             ) : (
-              <ol className="flex flex-col gap-2">
+              <ol className="flex flex-col gap-3">
                 <AnimatePresence mode="popLayout">
                   {leaderboard.returning.map((item) => (
                     <ReturningRiderCard
