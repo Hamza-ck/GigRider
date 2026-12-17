@@ -14,6 +14,7 @@ interface LiveQueueMapProps {
   cartoApiKey: string;
   focusTarget: { lat: number; lng: number; seq: number } | null;
   onSelectRider: (riderId: string) => void;
+  heightClassName?: string;
 }
 
 function escapeHtml(text: string): string {
@@ -36,6 +37,7 @@ export function LiveQueueMap({
   cartoApiKey,
   focusTarget,
   onSelectRider,
+  heightClassName = 'h-[220px]',
 }: LiveQueueMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -68,7 +70,16 @@ export function LiveQueueMap({
     storeLayerRef.current = storeLayer;
     ridersLayerRef.current = ridersLayer;
 
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            map.invalidateSize({ animate: false, pan: false });
+          })
+        : null;
+    ro?.observe(containerRef.current);
+
     return () => {
+      ro?.disconnect();
       map.remove();
       mapRef.current = null;
       tileLayerRef.current = null;
@@ -286,7 +297,7 @@ export function LiveQueueMap({
   return (
     <section
       aria-label="Live store queue map"
-      className="relative h-[220px] w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-sm"
+      className={`relative ${heightClassName} w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-sm`}
     >
       <div
         ref={containerRef}

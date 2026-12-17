@@ -20,6 +20,12 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const advancedRef = useRef<HTMLDetailsElement | null>(null);
+  const riderNameInputRef = useRef<HTMLInputElement | null>(null);
+  const supabaseUrlInputRef = useRef<HTMLInputElement | null>(null);
+  const wasOpenRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   const { settings, permissions } = appState;
 
   const [riderName, setRiderName] = useState(settings.riderName);
@@ -32,55 +38,57 @@ export function SettingsModal({
   const [supabaseKey, setSupabaseKey] = useState(settings.supabaseAnonKey);
   const [cartoKey, setCartoKey] = useState(settings.cartoApiKey);
   const [floatingOverlay, setFloatingOverlay] = useState(settings.floatingOverlayEnabled);
+  const [formError, setFormError] = useState<string | null>(null);
 
+  // Sync draft form values only on closed -> open transition so 1s bridge ticks never overwrite typing
   useEffect(() => {
-    if (open) {
-      setRiderName(settings.riderName);
-      setBikeTag(settings.bikeTag);
-      setStoreName(settings.store.storeName);
-      setStoreId(settings.store.storeId);
-      setStoreLat(String(settings.store.lat));
-      setStoreLng(String(settings.store.lng));
-      setSupabaseUrl(settings.supabaseUrl);
-      setSupabaseKey(settings.supabaseAnonKey);
-      setCartoKey(settings.cartoApiKey);
-      setFloatingOverlay(settings.floatingOverlayEnabled);
-      if (advancedRef.current) {
-        advancedRef.current.open = false;
-      }
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!justOpened) return;
+
+    setRiderName(settings.riderName);
+    setBikeTag(settings.bikeTag);
+    setStoreName(settings.store.storeName);
+    setStoreId(settings.store.storeId);
+    setStoreLat(String(settings.store.lat));
+    setStoreLng(String(settings.store.lng));
+    setSupabaseUrl(settings.supabaseUrl);
+    setSupabaseKey(settings.supabaseAnonKey);
+    setCartoKey(settings.cartoApiKey);
+    setFloatingOverlay(settings.floatingOverlayEnabled);
+    setFormError(null);
+    if (advancedRef.current) {
+      advancedRef.current.open = false;
     }
   }, [open, settings]);
 
-  // Conditionally load switch polyfill only when native <input switch> is absent
-  useEffect(() => {
-    if (!('switch' in HTMLInputElement.prototype)) {
-      import('input-switch-polyfill').catch(() => {});
-    }
-  }, []);
-
-  // Native <dialog> modal lifecycle + closedby fallback
+  // Native <dialog> modal lifecycle
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (open && !dialog.open) {
-      dialog.showModal();
+      try {
+        dialog.showModal();
+      } catch {
+        // Ignore if WebView already considers dialog modal
+      }
     } else if (!open && dialog.open) {
       dialog.close();
     }
   }, [open]);
 
+  // Dialog close and outside-backdrop dismiss fallback
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     const handleClose = () => {
       dialog.returnValue = '';
-      onClose();
+      onCloseRef.current();
     };
     dialog.addEventListener('close', handleClose);
 
-    // Fallback for WebViews/browsers without <dialog closedby="any">
     let cleanupOutside: (() => void) | undefined;
     if (!('closedBy' in HTMLDialogElement.prototype)) {
       const outside = (e: PointerEvent) => {
@@ -89,10 +97,13 @@ export function SettingsModal({
       };
       let pressedOutside = false;
       const onDown = (e: PointerEvent) => {
-        pressedOutside = outside(e);
+        pressedOutside = e.target === dialog && outside(e);
       };
       const onUp = (e: PointerEvent) => {
-        if (pressedOutside && outside(e)) dialog.close();
+        if (pressedOutside && e.target === dialog && outside(e)) {
+          dialog.close();
+        }
+        pressedOutside = false;
       };
       dialog.addEventListener('pointerdown', onDown);
       dialog.addEventListener('pointerup', onUp);
@@ -106,28 +117,65 @@ export function SettingsModal({
       dialog.removeEventListener('close', handleClose);
       cleanupOutside?.();
     };
-  }, [onClose]);
+  }, []);
+
+  const closeModal = () => {
+    const dialog = dialogRef.current;
+    if (dialog?.open) {
+      dialog.close();
+    } else {
+      onCloseRef.current();
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedName = riderName.trim();
+    if (!trimmedName) {
+      setFormError('Enter a rider name');
+      riderNameInputRef.current?.focus();
+      return;
+    }
+
+    const trimmedUrl = supabaseUrl.trim();
+    if (trimmedUrl && !/^https?:\/\/\S+/i.test(trimmedUrl)) {
+      if (advancedRef.current) advancedRef.current.open = true;
+      setFormError('Supabase URL must start with http:// or https://');
+      supabaseUrlInputRef.current?.focus();
+      return;
+    }
+
     const parsedLat = Number.parseFloat(storeLat);
     const parsedLng = Number.parseFloat(storeLng);
+    if (
+      !Number.isFinite(parsedLat) ||
+      parsedLat < -90 ||
+      parsedLat > 90 ||
+      !Number.isFinite(parsedLng) ||
+      parsedLng < -180 ||
+      parsedLng > 180
+    ) {
+      if (advancedRef.current) advancedRef.current.open = true;
+      setFormError('Enter valid store latitude and longitude');
+      return;
+    }
 
+    setFormError(null);
     bridge.saveSettings({
-      riderName: riderName.trim() || settings.riderName,
+      riderName: trimmedName,
       bikeTag: bikeTag.trim(),
-      supabaseUrl: supabaseUrl.trim(),
+      supabaseUrl: trimmedUrl,
       supabaseAnonKey: supabaseKey.trim(),
       cartoApiKey: cartoKey.trim(),
       floatingOverlayEnabled: floatingOverlay,
       store: {
         storeId: storeId.trim() || settings.store.storeId,
         storeName: storeName.trim() || settings.store.storeName,
-        lat: Number.isFinite(parsedLat) ? parsedLat : settings.store.lat,
-        lng: Number.isFinite(parsedLng) ? parsedLng : settings.store.lng,
+        lat: parsedLat,
+        lng: parsedLng,
       },
     });
-    dialogRef.current?.close();
+    closeModal();
   };
 
   return (
@@ -137,15 +185,15 @@ export function SettingsModal({
       aria-labelledby="settings-modal-title"
       className="fixed inset-x-0 bottom-0 top-auto m-0 w-full max-w-none max-h-[88dvh] overflow-hidden rounded-t-2xl rounded-b-none p-0 shadow-2xl sm:inset-auto sm:m-auto sm:w-[min(94vw,28rem)] sm:max-w-[28rem] sm:rounded-2xl"
     >
-      <form onSubmit={handleSubmit} className="flex max-h-[88dvh] flex-col">
-        <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-4 pt-4">
+      <form noValidate onSubmit={handleSubmit} className="flex max-h-[88dvh] min-h-0 flex-col">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-4 pt-4">
           <div className="flex items-center justify-between gap-3">
             <h1 id="settings-modal-title" className="text-lg font-bold text-[var(--ink-primary)]">
               Settings
             </h1>
             <button
               type="button"
-              onClick={() => dialogRef.current?.close()}
+              onClick={closeModal}
               aria-label="Close settings"
               className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
             >
@@ -153,17 +201,29 @@ export function SettingsModal({
             </button>
           </div>
 
+          {formError && (
+            <p
+              role="alert"
+              className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400"
+            >
+              {formError}
+            </p>
+          )}
+
           <div className="space-y-3">
             <div>
               <label htmlFor="rider-name-input" className="mb-1 block text-xs font-semibold text-[var(--ink-muted)]">
                 Rider Name
               </label>
               <input
+                ref={riderNameInputRef}
                 id="rider-name-input"
                 type="text"
-                required
                 value={riderName}
-                onChange={(e) => setRiderName(e.target.value)}
+                onChange={(e) => {
+                  setRiderName(e.target.value);
+                  if (formError) setFormError(null);
+                }}
                 className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-sm font-medium text-[var(--ink-primary)]"
               />
             </div>
@@ -206,35 +266,50 @@ export function SettingsModal({
             </div>
           </fieldset>
 
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
+          <label
+            htmlFor="floating-pill-switch"
+            className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5"
+          >
             <div className="min-w-0 flex-1">
-              <label
-                htmlFor="floating-pill-switch"
-                className="block text-sm font-semibold text-[var(--ink-primary)]"
-              >
+              <span className="block text-sm font-semibold text-[var(--ink-primary)]">
                 Floating Queue Pill
-              </label>
+              </span>
               <p id="floating-pill-hint" className="text-xs text-[var(--ink-muted)]">
                 {permissions.hasOverlayPermission
                   ? 'Displays live rank & ETA over other apps'
                   : 'Requires Display Over Other Apps permission'}
               </p>
             </div>
-            <input
-              id="floating-pill-switch"
-              type="checkbox"
-              {...({ switch: '' } as Record<string, string>)}
-              aria-describedby="floating-pill-hint"
-              checked={floatingOverlay}
-              onChange={(e) => {
-                const next = e.target.checked;
-                setFloatingOverlay(next);
-                if (next && !permissions.hasOverlayPermission) {
-                  bridge.requestOverlayPermission();
-                }
-              }}
-            />
-          </div>
+            <span className="relative inline-flex h-11 w-14 shrink-0 items-center justify-end">
+              <input
+                id="floating-pill-switch"
+                type="checkbox"
+                role="switch"
+                aria-describedby="floating-pill-hint"
+                checked={floatingOverlay}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setFloatingOverlay(next);
+                  if (next && !permissions.hasOverlayPermission) {
+                    bridge.requestOverlayPermission();
+                  }
+                }}
+                className="peer sr-only"
+              />
+              <span
+                aria-hidden="true"
+                className="relative h-7 w-12 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] transition-colors peer-checked:border-emerald-700 peer-checked:bg-emerald-700 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent-color)]"
+              >
+                <span
+                  className={`absolute left-[3px] top-[3px] h-5 w-5 rounded-full shadow-sm transition-transform ${
+                    floatingOverlay
+                      ? 'translate-x-5 bg-white'
+                      : 'translate-x-0 bg-[var(--ink-muted)]'
+                  }`}
+                />
+              </span>
+            </span>
+          </label>
 
           <details
             ref={advancedRef}
@@ -257,7 +332,6 @@ export function SettingsModal({
                   <input
                     id="store-name-input"
                     type="text"
-                    required
                     value={storeName}
                     onChange={(e) => setStoreName(e.target.value)}
                     className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--ink-primary)]"
@@ -270,7 +344,6 @@ export function SettingsModal({
                   <input
                     id="store-id-input"
                     type="text"
-                    required
                     value={storeId}
                     onChange={(e) => setStoreId(e.target.value)}
                     className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--ink-primary)]"
@@ -312,10 +385,14 @@ export function SettingsModal({
                   Supabase URL
                 </label>
                 <input
+                  ref={supabaseUrlInputRef}
                   id="supabase-url-input"
                   type="url"
                   value={supabaseUrl}
-                  onChange={(e) => setSupabaseUrl(e.target.value)}
+                  onChange={(e) => {
+                    setSupabaseUrl(e.target.value);
+                    if (formError) setFormError(null);
+                  }}
                   className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-mono text-[var(--ink-primary)]"
                 />
               </div>
@@ -353,7 +430,7 @@ export function SettingsModal({
         <div className="sticky bottom-0 flex shrink-0 items-center justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 pb-[max(0.9rem,env(safe-area-inset-bottom,0px))] pt-3">
           <button
             type="button"
-            onClick={() => dialogRef.current?.close()}
+            onClick={closeModal}
             className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--ink-primary)]"
           >
             Cancel
